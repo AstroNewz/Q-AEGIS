@@ -2,7 +2,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from q_aegis.noise_models import local_contractions, noisy_probabilities, synthetic_calibration
+from q_aegis.noise_models import (
+    local_contractions,
+    noisy_probabilities,
+    synthetic_calibration,
+)
 from q_aegis.subspace_finder import frame_unitaries, optimize_frames, plane_survival
 
 
@@ -10,8 +14,11 @@ def test_frame_is_special_unitary_and_reaches_optimal_plane():
     calibration = synthetic_calibration(6)
     frame = optimize_frames(calibration)
     unitary = frame_unitaries(frame.rotvec)
-    np.testing.assert_allclose(unitary @ unitary.conj().transpose(0, 2, 1),
-                               np.broadcast_to(np.eye(2), unitary.shape), atol=1e-13)
+    np.testing.assert_allclose(
+        unitary @ unitary.conj().transpose(0, 2, 1),
+        np.broadcast_to(np.eye(2), unitary.shape),
+        atol=1e-13,
+    )
     np.testing.assert_allclose(np.linalg.det(unitary), 1, atol=1e-13)
     contractions = local_contractions(calibration)
     initial = plane_survival(np.zeros_like(frame.rotvec), contractions)

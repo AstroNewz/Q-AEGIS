@@ -1,5 +1,3 @@
-"""Spin-1/2 exchange models in the computational basis, with qubit 0 first."""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +20,7 @@ class SpinProblem:
 
 
 def _exchange(qubits: int, couplings: tuple[tuple[int, int, float], ...]) -> NDArray:
+    # q[0] is the most significant bit
     basis = np.arange(1 << qubits)
     matrix = np.zeros((basis.size, basis.size))
     for left, right, strength in couplings:
@@ -41,7 +40,7 @@ def make_problem(model: str, qubits: int) -> SpinProblem:
         couplings = tuple((q, q + 1, 1.0 if q % 2 == 0 else 0.16) for q in range(qubits - 1))
         couplings += tuple((q, q + 2, 0.22) for q in range(qubits - 2))
     elif model == "fe2s2":
-        # Core sites are Fe(0), S(1), Fe(2), S(3). The tail is an effective bath.
+        # core order is Fe, S, Fe, S followed by the effective spin bath
         couplings = ((0, 1, 0.85), (1, 2, 0.55), (2, 3, 0.85), (0, 3, 0.55))
         couplings += ((0, 2, 1.20), (1, 3, -0.15))
         couplings += tuple((q, q + 1, 0.35) for q in range(3, qubits - 1))

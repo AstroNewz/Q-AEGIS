@@ -1,5 +1,3 @@
-"""Variational exchange circuits in a fixed magnetization sector."""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -111,17 +109,14 @@ def draw_shots(probabilities: NDArray, shots: int, qubits: int, seed: int) -> li
     return [format(draw, f"0{qubits}b") for draw in draws]
 
 
-def openqasm(
-    circuit: ExchangeCircuit, angles: NDArray, rotvec: NDArray, idle_us: float
-) -> str:
-    """Export the preparation, encoded idle, inverse frame and measurement."""
+def openqasm(circuit: ExchangeCircuit, angles: NDArray, rotvec: NDArray, idle_us: float) -> str:
     count = circuit.qubits
     lines = ["OPENQASM 3.0;", 'include "stdgates.inc";', f"qubit[{count}] q;", f"bit[{count}] c;"]
     for q in range(count):
         if circuit.reference & (1 << (count - 1 - q)):
             lines.append(f"x q[{q}];")
     for (left, right), angle in zip(circuit.edges, angles, strict=True):
-        # The CNOT pair maps |01>, |10> into the RY target subspace.
+        # conjugate the controlled ry(2θ) onto |01>, |10>
         lines.extend(
             (
                 f"cx q[{left}], q[{right}];",
@@ -140,7 +135,13 @@ def openqasm(
             continue
         azimuth = np.arctan2(vector[1], vector[0])
         polar = np.arctan2(np.hypot(vector[0], vector[1]), vector[2])
-        rotations = (("rz", -azimuth), ("ry", -polar), ("rz", angle), ("ry", polar), ("rz", azimuth))
+        rotations = (
+            ("rz", -azimuth),
+            ("ry", -polar),
+            ("rz", angle),
+            ("ry", polar),
+            ("rz", azimuth),
+        )
         frame_gates.extend((axis, radians, q) for axis, radians in rotations)
 
     lines.extend(f"{axis}({radians:.17g}) q[{q}];" for axis, radians, q in frame_gates)

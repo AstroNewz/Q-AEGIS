@@ -1,7 +1,12 @@
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from q_aegis.entropy_sampler import draw_shots, exchange_circuit, shannon_entropy, train_sampler
+from q_aegis.entropy_sampler import (
+    draw_shots,
+    exchange_circuit,
+    shannon_entropy,
+    train_sampler,
+)
 from q_aegis.hamiltonians import make_problem
 from q_aegis.noise_models import noisy_probabilities, synthetic_calibration
 from q_aegis.subspace_finder import frame_unitaries, optimize_frames

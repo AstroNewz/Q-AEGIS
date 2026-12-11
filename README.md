@@ -1,85 +1,118 @@
 # Q-AEGIS
 
-Autonomous Decoherence-Free Subspace Discovery, Entropy-Regularized Quantum Sampling, and Cryptographically Verified Hardware Benchmarking
+Ishan Narayan Shukla, Department of Computer Science & Engineering, IIIT Manipur
 
-Ishan Narayan Shukla
+<!-- BEGIN REFERENCE ABSTRACT -->
 
-Department of Computer Science & Engineering, IIIT Manipur
+Q-AEGIS fits local SU(2) frames for calibrated idle noise, trains exchange circuits in a fixed magnetization sector, and verifies selected-CI benchmarks from hashed shot records. The seeded 8-qubit simulation retained 43 distinct determinants with entropy regularization and 35 at $\beta=0$.
 
-Q-AEGIS benchmarks determinant sampling for synthetic frustrated Heisenberg chains and an effective [2Fe-2S] spin model. Each run fixes the model, calibration, seeds, and budgets before fitting the circuits. The verifier builds the energy estimates and classical controls from the recorded measurements.
+<!-- END REFERENCE ABSTRACT -->
 
-## Reproduce the reference run
+## Workflow
 
-Use Python 3.12 in a virtual environment and run these commands from the repository root.
-
-```sh
-python -m pip install -r requirements.txt
-python -m pytest
-python scripts/run_benchmark.py run --output runs/reference
-python scripts/run_benchmark.py verify --output runs/reference
-python scripts/generate_figures.py --receipt runs/reference/postflight_receipt.json --output-dir runs/reference/figures
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 28
+    rankSpacing: 24
+    padding: 8
+---
+flowchart TD
+    model["hamiltonians.py<br/>H, S², spin sector"] --> ledger["Preflight ledger"]
+    calibration["Calibration, seeds, budgets"] --> ledger
+    ledger --> frame["subspace_finder.py<br/>Fit SU(2) frames"]
+    ledger --> sampler["entropy_sampler.py<br/>Fit paired exchange circuits"]
+    frame --> workload["Workload<br/>Frames and circuits"]
+    sampler --> workload
+    workload --> simulator["noise_models.py<br/>Idle and readout"]
+    workload --> device["OpenQASM<br/>Device execution"]
+    simulator --> shots["Ordered shot record"]
+    device --> shots
+    shots --> verifier["verifier.py<br/>Hashes, ED and sampled CI"]
+    ledger -.-> verifier
+    workload -.-> verifier
+    verifier --> classical["classical_pt2.py<br/>PT2 and uniform CI"]
+    verifier --> receipt["Postflight receipt"]
+    classical --> receipt
+    receipt --> figures["plotting.py<br/>Diagnostics"]
 ```
 
-The committed run uses synthetic calibration and density-matrix simulation. The archive contains its ledger, OpenQASM circuits, ordered shots, and receipt. [Reference artifacts](artifacts/)
-
-This command regenerates the figures and results section from the sealed receipt.
-
-```sh
-python scripts/generate_figures.py --receipt artifacts/postflight_receipt.json --output-dir assets --readme README.md
-```
+## Verified reference
 
 <!-- BEGIN REFERENCE RESULTS -->
 
-The reference run uses 8 qubits, a 70-determinant sector, 256 shots per arm, and seed 418. Mean modeled Pauli overlap changes from 0.7452 to 0.8182. The exact sector ground energy is -3.02578 in exchange units.
+The frustrated reference uses seed 418, `synthetic-v1` calibration, and a 70-determinant spin sector. CI gaps are relative to the exact sector ground energy of -3.025776846730 exchange units. [Sealed receipt](artifacts/postflight_receipt.json)
 
-| Arm | In-sector shots | Determinants | Entropy (nats) | Sampled CI gap | PT2 gap | Uniform mean gap |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Entropy-regularized | 113 | 43 | 3.4717 | 0.00900 | 0.00009 | 0.65374 |
-| Unregularized | 114 | 35 | 3.2959 | 0.01241 | 0.00415 | 0.84827 |
+| Metric | Entropy ($\beta=0.65$) | Control ($\beta=0$) |
+| --- | ---: | ---: |
+| In-sector shots | 113 / 256 | 114 / 256 |
+| Distinct determinants | 43 | 35 |
+| Shannon entropy (nats) | 3.471729868065 | 3.295888046872 |
+| Sampled CI gap | 0.008999905202 | 0.012414544429 |
+| PT2-ranked CI gap | **0.000086887105** | **0.004146790589** |
+| Uniform CI mean gap | 0.653740119932 | 0.848271788046 |
 
-![Per-qubit Pauli overlap for the identity and optimized frames](assets/frame_survival.png)
+![Per-qubit Pauli overlap for identity and optimized frames](assets/frame_survival.png)
 
-![Dimension-matched selected-CI energies and sampling diversity](assets/sampling_benchmark.png)
+*Mean modeled Pauli overlap is 0.818204674120 after the fit and 0.745203602249 in the identity frame.*
 
-The energy axis uses a symmetric log scale to display small gaps and zero. The uniform control uses 64 draws per dimension. Its whiskers mark the empirical 5th and 95th percentiles.
+![Determinant support, entropy, and dimension-matched CI gaps](assets/sampling_benchmark.png)
+
+*PT2 is closest to exact at both matched dimensions. Uniform whiskers span the 5th to 95th percentiles across 64 draws per dimension.*
 
 <!-- END REFERENCE RESULTS -->
 
-## Methods
+## Quickstart
 
-- **Spin models.** Both models use isotropic spin-$1/2$ exchange, $H = \sum_{ij} J_{ij}\,\boldsymbol{\sigma}_i \cdot \boldsymbol{\sigma}_j/4$. The frustrated chain has alternating nearest-neighbor exchange and antiferromagnetic next-nearest-neighbor exchange. The [2Fe-2S] model uses a synthetic four-site exchange core with an optional spin tail. Exact diagonalization provides the ground-state reference in the registered magnetization sector. The sector uses $S_z=0$ for even lengths and $S_z=1/2$ for odd lengths.
-- **Frame search.** A SciPy optimizer fits local rotations $U_i=\exp(-i\,\mathbf{r}_i\cdot\boldsymbol{\sigma}/2)$ to maximize mean Pauli overlap on the encoded logical $XY$ plane. Each qubit is scored with maximally mixed spectators. Independent $T_1/T_2$ damping gives local contractions $e^{-t/T_1}$ along $Z$ and $e^{-t/T_2}\prod_j\cos(t\,\omega_{ij})$ in the transverse plane when the idle includes $ZZ$ crosstalk. The optimizer can tilt the plane toward $Z$ when longitudinal retention is stronger. Finite relaxation makes these planes approximately protected.
-- **Sampling.** Both arms fit the same number-preserving exchange circuit from the same seeded parameters. The exact statevector loss is $\langle H\rangle + \lambda_S\langle S^2\rangle - \beta H_{\mathrm{Shannon}}(p)$, with $p$ taken in the computational basis before noise. The control sets $\beta=0$. The simulator encodes, applies the calibrated idle, decodes, and applies asymmetric readout. The arms share the sampling seed. Entropy in the receipt is empirical Shannon entropy over shots retained in the registered sector.
-- **Controls.** Each arm is diagonalized in its set of distinct retained determinants. The classical selected-CI control grows from the lowest diagonal determinant by absolute Epstein–Nesbet PT2 contributions and uses the same final dimension. The random control draws the same number of distinct determinants uniformly from the same sector. Its intervals are empirical quantiles across seeded draws. All energies come from projected $H$ and use the model's exchange units.
+Use an active Python 3.12 virtual environment. Run `pip install -e .` to install the package. The reference workflow uses the pinned versions in `requirements.txt`.
 
-## Hardware workflow
+```sh
+pip install -r requirements.txt
+pytest
+python scripts/run_benchmark.py run --model frustrated --qubits 8 --shots 256 --seed 418 --output runs/reference-418
+python scripts/run_benchmark.py verify --output runs/reference-418
+python scripts/generate_figures.py --receipt runs/reference-418/postflight_receipt.json --output-dir runs/reference-418/figures
+```
 
-Supply a calibration JSON with the same fields as `config.calibration` in the reference ledger. Use one entry per circuit qubit in layout order, relaxation times in microseconds, conditional readout probabilities, and signed $ZZ$ rates in radians per microsecond. Record the backend and calibration identifier for that layout.
+Verification prints the receipt digest.
+
+<!-- BEGIN REFERENCE VERIFICATION -->
+
+```text
+receipt SHA-256 59f4cf7e1285314daea09f2e2c94549c33afa9249407b4e2e05604530d7df9f5
+```
+
+<!-- END REFERENCE VERIFICATION -->
+
+Regenerate the published plots and README values with `python scripts/generate_figures.py --readme README.md`.
+
+## Benchmark design
+
+- **Spin models.** Both models use spin-$1/2$ exchange, $H=\sum_{ij}J_{ij}\,\boldsymbol{\sigma}_i\cdot\boldsymbol{\sigma}_j/4$. The frustrated Heisenberg chain alternates nearest-neighbor exchange and adds antiferromagnetic next-nearest-neighbor exchange. The synthetic [2Fe-2S] model couples a four-site exchange core to an optional spin tail. The benchmark uses $S_z=0$ for even lengths and $S_z=1/2$ for odd lengths.
+- **Frame fit.** Local SU(2) rotations maximize Pauli overlap on the encoded logical $XY$ plane. The model uses maximally mixed spectators and contracts the transverse components by $e^{-t/T_2}\prod_j\cos(t\omega_{ij})$ and the longitudinal component by $e^{-t/T_1}$. These are modeled local retention scores under finite relaxation.
+- **Sampling.** The two arms share an exchange ansatz, initial parameters, and shot seed. The ideal-state loss is $\langle H\rangle+\lambda_S\langle S^2\rangle-\beta H_{\mathrm{Shannon}}(p)$ with the control at $\beta=0$. The simulator applies the encoded idle with $ZZ$ coupling and $T_1/T_2$ damping, then decodes and samples asymmetric readout.
+- **Selected CI.** Entropy and support use only in-sector shots. The verifier diagonalizes $H$ in the span of distinct retained determinants. The matched controls rank candidates by absolute Epstein-Nesbet contributions or draw determinants uniformly without replacement.
+
+## Hardware records
+
+Use the reference ledger's `config.calibration` as a template. Supply physical qubits in layout order, relaxation times in microseconds, directional readout probabilities, and signed $ZZ$ rates in radians per microsecond. [Calibration schema example](artifacts/preflight_ledger.json)
 
 ```sh
 python scripts/run_benchmark.py prepare --qubits 8 --calibration calibration.json --output runs/device
 ```
 
-Save the printed ledger and workload digests before submission. Submit both `.qasm` programs to the selected backend with the registered number of shots per arm. Preserve the physical layout and scheduled idle between the two barriers. Export ordered measurements with `q[0]` on the left and leading zeroes intact.
+Record the ledger and workload digests before submitting both OpenQASM programs. Keep the registered shot count, physical layout, and idle between the barriers. Export the ordered shots with `q[0]` on the left and leading zeroes intact.
 
-The importer accepts a UTF-8 JSON record with this shape. Populate each `bitstrings` array with the full sequence for its arm.
+The importer takes `ledger_sha256`, `workload_sha256`, and `arms`. Each arm (`entropy` and `unregularized`) holds its provider `job_id` and a `bitstrings` array. The job IDs are operator-supplied provenance. [Shot-record schema example](artifacts/raw_shots.json)
 
-```json
-{
-  "ledger_sha256": "<ledger digest>",
-  "workload_sha256": "<workload digest>",
-  "arms": {
-    "entropy": {"job_id": "<provider job ID>", "bitstrings": ["<shot>"]},
-    "unregularized": {"job_id": "<provider job ID>", "bitstrings": ["<shot>"]}
-  }
-}
-```
+Fill in the recorded digests for `LEDGER`, `WORKLOAD`, and `RECEIPT`.
 
 ```sh
 python scripts/run_benchmark.py complete --output runs/device --shots-file records.json --ledger-sha256 LEDGER --workload-sha256 WORKLOAD
 python scripts/run_benchmark.py verify --output runs/device --ledger-sha256 LEDGER --workload-sha256 WORKLOAD --receipt-sha256 RECEIPT
 ```
 
-`complete` runs the verifier in a separate Python process and publishes the receipt after validation. The verifier checks circuit and shot bindings, then recomputes the metrics from the ledger and bitstrings. JSON commitments hash the compact, sorted UTF-8 encoding of the document with its `sha256` field omitted. The shot sidecar hashes the exact imported bytes. Retain the receipt digest independently along with the pre-run digests for later verification. Hardware job IDs are operator-supplied provenance.
+The verifier runs in a separate process and recomputes the metrics from the ledger and shot record. SHA-256 commitments use compact, sorted UTF-8 JSON with the digest field omitted. The raw-shot sidecar hashes the original shot bytes. Save the receipt digest independently with the pre-run digests.
 
-See [`CITATION.cff`](CITATION.cff) for citation metadata. The software is released under the [MIT License](LICENSE).
+[Citation metadata](CITATION.cff) · [MIT License](LICENSE)

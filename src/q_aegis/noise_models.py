@@ -1,5 +1,3 @@
-"""Calibrated idle channels and computational-basis readout."""
-
 from dataclasses import dataclass
 from math import isfinite
 
@@ -89,7 +87,7 @@ def synthetic_calibration(qubits: int) -> Calibration:
 
 
 def local_contractions(calibration: Calibration) -> NDArray[np.float64]:
-    """Reduced Pauli contractions with the other qubits maximally mixed."""
+    """Pauli contractions with maximally mixed spectators."""
     t1 = np.asarray([q.t1_us for q in calibration.qubits])
     t2 = np.asarray([q.t2_us for q in calibration.qubits])
     transverse = np.exp(-calibration.idle_us / t2)
@@ -106,7 +104,6 @@ def _apply_axis(tensor: NDArray, matrix: NDArray, axis: int) -> NDArray:
 
 
 def noisy_probabilities(state: NDArray, frames: NDArray, calibration: Calibration) -> NDArray:
-    """Encode, evolve during idle, decode, and apply the readout confusion matrices."""
     count = len(calibration.qubits)
     shape = (2,) * count
     if state.shape != (1 << count,) or frames.shape != (count, 2, 2):

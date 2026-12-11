@@ -1,5 +1,3 @@
-"""Dimension-matched determinant controls for a fixed spin sector."""
-
 import numpy as np
 from numpy.typing import NDArray
 from scipy.linalg import eigh
@@ -8,7 +6,7 @@ from .hamiltonians import ground_energy
 
 
 def pt2_order(hamiltonian: NDArray, size: int) -> NDArray[np.int64]:
-    """Grow a variational space by absolute Epstein–Nesbet contributions."""
+    """Rank by magnitude of the Epstein-Nesbet correction."""
     if not 1 <= size <= len(hamiltonian):
         raise ValueError("PT2 dimension is outside the sector")
     diagonal = hamiltonian.diagonal()
@@ -34,5 +32,8 @@ def uniform_energies(hamiltonian: NDArray, size: int, trials: int, seed: int) ->
         raise ValueError("uniform control requires a valid dimension and positive trial count")
     rng = np.random.default_rng(seed)
     return np.asarray(
-        [ground_energy(hamiltonian, rng.choice(len(hamiltonian), size, replace=False)) for _ in range(trials)]
+        [
+            ground_energy(hamiltonian, rng.choice(len(hamiltonian), size, replace=False))
+            for _ in range(trials)
+        ]
     )

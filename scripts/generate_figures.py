@@ -1,86 +1,124 @@
-"""Regenerate the figures and optional README results from a sealed receipt."""
-
 import argparse
 import os
+from decimal import Decimal
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-
 from q_aegis.plotting import generate_figures
-from q_aegis.verifier import read_sealed
+from q_aegis.verifier import ARMS, read_sealed
+
+_ENERGY_ROWS = (
+    ("Sampled CI gap", "selected_ci_energy"),
+    ("PT2-ranked CI gap", "pt2_energy"),
+    ("Uniform CI mean gap", "uniform_mean_energy"),
+)
 
 
-_BEGIN = "<!-- BEGIN REFERENCE RESULTS -->"
-_END = "<!-- END REFERENCE RESULTS -->"
+def _replace_section(markdown: str, name: str, body: str) -> str:
+    begin = f"<!-- BEGIN REFERENCE {name} -->"
+    end = f"<!-- END REFERENCE {name} -->"
+    if name != "RESULTS" and begin not in markdown and end not in markdown:
+        return markdown
+    if markdown.count(begin) != 1 or markdown.count(end) != 1:
+        raise ValueError(f"README needs one {name.lower()} marker pair")
+    head, rest = markdown.split(begin)
+    if end not in rest:
+        raise ValueError(f"README {name.lower()} markers are out of order")
+    _, tail = rest.split(end)
+    return f"{head}{begin}\n\n{body}\n\n{end}{tail}"
 
 
-def _readme_results(run: dict, readme: Path, figures: Path) -> None:
-    original = readme.read_text(encoding="utf-8")
-    if original.count(_BEGIN) != 1 or original.count(_END) != 1:
-        raise ValueError("README needs one reference results marker pair")
-    head, remainder = original.split(_BEGIN)
-    if _END not in remainder:
-        raise ValueError("README results markers are out of order")
-    _, tail = remainder.split(_END)
+def _gap_cell(energy: float | None, minimum: float | None, exact: Decimal) -> str:
+    if energy is None:
+        return "n/a"
+    gap = Decimal(str(energy)) - exact
+    return f"**{gap:.12f}**" if energy == minimum else f"{gap:.12f}"
 
+
+def _readme_results(run: dict, digest: str, readme: Path, figures: Path, receipt: Path) -> None:
     config = run["config"]
+    regularized, control = (run["arms"][name] for name in ARMS)
     frame = run["frame_survival"]
-    exact = run["exact_energy"]
-    figure_path = Path(os.path.relpath(figures, readme.parent))
-    frame_path = (figure_path / "frame_survival.png").as_posix()
-    sampling_path = (figure_path / "sampling_benchmark.png").as_posix()
+    exact = Decimal(str(run["exact_energy"]))
+    figure_dir = Path(os.path.relpath(figures, readme.parent))
+    receipt_link = Path(os.path.relpath(receipt, readme.parent)).as_posix()
+    frame_path = (figure_dir / "frame_survival.png").as_posix()
+    sampling_path = (figure_dir / "sampling_benchmark.png").as_posix()
+    source = {"simulator": "simulation", "hardware": "hardware run"}[config["source"]]
+    abstract = (
+        "Q-AEGIS fits local SU(2) frames for calibrated idle noise, trains exchange circuits "
+        "in a fixed magnetization sector, and verifies selected-CI benchmarks from hashed shot records. "
+        f"The seeded {config['qubits']}-qubit {source} retained {regularized['support']} distinct "
+        f"determinants with entropy regularization and {control['support']} at $\\beta=0$."
+    )
 
-    def gap(value: float | None) -> str:
-        return f"{max(0.0, value - exact):.5f}" if value is not None else "—"
-
+    shots = config["shots"]
     lines = [
+        f"The {config['model']} reference uses seed {config['seed']}, "
+        f"`{config['calibration']['calibration_id']}` calibration, "
+        f"and a {run['sector_dimension']}-determinant spin sector. "
+        f"CI gaps are relative to the exact sector ground energy of {exact:.12f} exchange units. "
+        f"[Sealed receipt]({receipt_link})",
         "",
-        f"The reference run uses {config['qubits']} qubits, a {run['sector_dimension']}-determinant "
-        f"sector, {config['shots']} shots per arm, and seed {config['seed']}. "
-        f"Mean modeled Pauli overlap changes from {frame['identity_mean']:.4f} to "
-        f"{frame['optimized_mean']:.4f}. The exact sector ground energy is {exact:.5f} "
-        "in exchange units.",
-        "",
-        "| Arm | In-sector shots | Determinants | Entropy (nats) | Sampled CI gap | PT2 gap | Uniform mean gap |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| Metric | Entropy ($\\beta={config['entropy_weight']}$) | Control ($\\beta=0$) |",
+        "| --- | ---: | ---: |",
+        f"| In-sector shots | {regularized['accepted']} / {shots} | {control['accepted']} / {shots} |",
+        f"| Distinct determinants | {regularized['support']} | {control['support']} |",
+        f"| Shannon entropy (nats) | {regularized['entropy_nats']:.12f} | {control['entropy_nats']:.12f} |",
     ]
-    for name, label in (("entropy", "Entropy-regularized"), ("unregularized", "Unregularized")):
-        arm = run["arms"][name]
-        lines.append(
-            f"| {label} | {arm['accepted']} | {arm['support']} | {arm['entropy_nats']:.4f} | "
-            f"{gap(arm['selected_ci_energy'])} | {gap(arm['pt2_energy'])} | {gap(arm['uniform_mean_energy'])} |"
-        )
+    arms = (regularized, control)
+    minima = [
+        min((arm[key] for _, key in _ENERGY_ROWS if arm[key] is not None), default=None)
+        for arm in arms
+    ]
+    for label, key in _ENERGY_ROWS:
+        cells = [_gap_cell(arm[key], minimum, exact) for arm, minimum in zip(arms, minima)]
+        lines.append(f"| {label} | {' | '.join(cells)} |")
+
+    pt2_best = all(
+        minimum is not None and arm["pt2_energy"] == minimum for arm, minimum in zip(arms, minima)
+    )
+    finding = (
+        "PT2 is closest to exact at both matched dimensions."
+        if pt2_best
+        else "Classical controls match the retained dimension of each arm."
+    )
     lines.extend(
         (
             "",
-            f"![Per-qubit Pauli overlap for the identity and optimized frames]({frame_path})",
+            f"![Per-qubit Pauli overlap for identity and optimized frames]({frame_path})",
             "",
-            f"![Dimension-matched selected-CI energies and sampling diversity]({sampling_path})",
+            f"*Mean modeled Pauli overlap is {frame['optimized_mean']:.12f} after the fit and "
+            f"{frame['identity_mean']:.12f} in the identity frame.*",
             "",
-            "The energy axis uses a symmetric log scale to display small gaps and zero. "
-            f"The uniform control uses {config['random_trials']} draws per dimension. "
-            "Its whiskers mark the empirical 5th and 95th percentiles.",
+            f"![Determinant support, entropy, and dimension-matched CI gaps]({sampling_path})",
             "",
+            f"*{finding} Uniform whiskers span the 5th to 95th percentiles across "
+            f"{config['random_trials']} draws per dimension.*",
         )
     )
-    readme.write_text(head + _BEGIN + "\n" + "\n".join(lines) + "\n" + _END + tail,
-                      encoding="utf-8", newline="\n")
+
+    markdown = readme.read_text(encoding="utf-8")
+    for name, body in (
+        ("ABSTRACT", abstract),
+        ("RESULTS", "\n".join(lines)),
+        ("VERIFICATION", f"```text\nreceipt SHA-256 {digest}\n```"),
+    ):
+        markdown = _replace_section(markdown, name, body)
+    readme.write_text(markdown, encoding="utf-8", newline="\n")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Render figures from a benchmark receipt.")
     parser.add_argument("--receipt", type=Path, default=Path("artifacts/postflight_receipt.json"))
     parser.add_argument("--receipt-sha256")
     parser.add_argument("--output-dir", type=Path, default=Path("assets"))
     parser.add_argument("--readme", type=Path)
     args = parser.parse_args()
     try:
-        receipt, _ = read_sealed(args.receipt, args.receipt_sha256)
+        receipt, digest = read_sealed(args.receipt, args.receipt_sha256)
         generate_figures(receipt, args.output_dir)
         if args.readme is not None:
-            _readme_results(receipt, args.readme, args.output_dir)
+            _readme_results(receipt, digest, args.readme, args.output_dir, args.receipt)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(1, f"figure generation failed: {error}\n")
 

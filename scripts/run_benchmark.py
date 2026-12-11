@@ -1,14 +1,17 @@
-"""Run the reference simulation or prepare and verify a hardware experiment."""
-
 import argparse
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from threadpoolctl import threadpool_limits
 
-from q_aegis.entropy_sampler import draw_shots, exchange_circuit, openqasm, train_sampler
+from q_aegis.entropy_sampler import (
+    draw_shots,
+    exchange_circuit,
+    openqasm,
+    train_sampler,
+)
 from q_aegis.hamiltonians import make_problem
 from q_aegis.noise_models import Calibration, noisy_probabilities, synthetic_calibration
 from q_aegis.subspace_finder import frame_unitaries, optimize_frames
@@ -52,7 +55,9 @@ def _prepare(output: Path, spec: RunSpec) -> tuple[str, str, dict]:
         weight = spec.entropy_weight if arm == "entropy" else 0.0
         fit = train_sampler(problem, circuit, weight, spec.spin_weight, spec.seed, spec.maxiter)
         fits[arm] = fit
-        program = openqasm(circuit, fit.angles, frame.rotvec, spec.calibration.idle_us).encode("utf-8")
+        program = openqasm(circuit, fit.angles, frame.rotvec, spec.calibration.idle_us).encode(
+            "utf-8"
+        )
         write_once(output / f"{arm}.qasm", program)
         manifest["arms"][arm] = {
             "qasm_sha256": sha256_bytes(program),
@@ -81,7 +86,8 @@ def _run_or_prepare(args: argparse.Namespace) -> int:
         raise ValueError("qubits must be between 4 and 8")
     calibration = (
         Calibration.from_dict(parse_json(args.calibration.read_bytes()))
-        if args.calibration is not None else synthetic_calibration(args.qubits)
+        if args.calibration is not None
+        else synthetic_calibration(args.qubits)
     )
     spec = RunSpec(
         source="hardware" if args.mode == "prepare" else "simulator",
@@ -103,24 +109,35 @@ def _run_or_prepare(args: argparse.Namespace) -> int:
 
     with TemporaryDirectory(prefix="q-aegis-shots-") as location:
         shots_file = Path(location) / "shots.json"
-        shots_file.write_bytes(json_bytes({
-            "ledger_sha256": ledger_sha, "workload_sha256": workload_sha, "arms": arms,
-        }))
+        shots_file.write_bytes(
+            json_bytes(
+                {
+                    "ledger_sha256": ledger_sha,
+                    "workload_sha256": workload_sha,
+                    "arms": arms,
+                }
+            )
+        )
         return _isolated_verifier(
-            "finalize", args.output, shots_file=shots_file,
-            ledger_sha256=ledger_sha, workload_sha256=workload_sha,
+            "finalize",
+            args.output,
+            shots_file=shots_file,
+            ledger_sha256=ledger_sha,
+            workload_sha256=workload_sha,
         )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Simulate, prepare, or verify a benchmark.")
     modes = parser.add_subparsers(dest="mode", required=True)
     for mode in ("run", "prepare"):
         sub = modes.add_parser(mode)
         sub.add_argument("--output", type=Path, required=True)
         sub.add_argument("--qubits", type=int, default=8)
         sub.add_argument("--model", choices=("frustrated", "fe2s2"), default="frustrated")
-        sub.add_argument("--shots", type=int, default=256, help="shots per arm before sector filtering")
+        sub.add_argument(
+            "--shots", type=int, default=256, help="shots per arm before sector filtering"
+        )
         sub.add_argument("--seed", type=int, default=418)
         sub.add_argument("--layers", type=int, default=8)
         sub.add_argument("--maxiter", type=int, default=2000)
@@ -143,8 +160,12 @@ def main() -> int:
             return _run_or_prepare(args)
         bindings = {"ledger_sha256": args.ledger_sha256, "workload_sha256": args.workload_sha256}
         if args.mode == "complete":
-            return _isolated_verifier("finalize", args.output, shots_file=args.shots_file.resolve(), **bindings)
-        return _isolated_verifier("verify", args.output, receipt_sha256=args.receipt_sha256, **bindings)
+            return _isolated_verifier(
+                "finalize", args.output, shots_file=args.shots_file.resolve(), **bindings
+            )
+        return _isolated_verifier(
+            "verify", args.output, receipt_sha256=args.receipt_sha256, **bindings
+        )
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         parser.exit(1, f"benchmark failed: {error}\n")
 

@@ -30,5 +30,7 @@ def test_total_spin_and_registered_sector(model, qubits):
     assert spin[0, 0] == qubits * (qubits + 2) / 4
     assert hamiltonian[0, 0] == pytest.approx(sum(j for _, _, j in problem.couplings) / 4)
     assert len(problem.sector) == comb(qubits, qubits // 2)
-    assert all(qubits - 2 * int(word).bit_count() == problem.twice_magnetization for word in problem.sector)
+    assert all(
+        qubits - 2 * int(word).bit_count() == problem.twice_magnetization for word in problem.sector
+    )
     assert ground_energy(hamiltonian, problem.sector) == pytest.approx(ground_energy(hamiltonian))

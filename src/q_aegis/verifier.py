@@ -1,13 +1,11 @@
-"""SHA-256 commitments and independent verification of measurement records."""
-
 import argparse
+import json
+import os
+import re
 from dataclasses import asdict, dataclass
 from hashlib import sha256
-import json
 from math import isclose, isfinite
-import os
 from pathlib import Path
-import re
 from tempfile import NamedTemporaryFile
 
 import numpy as np
@@ -17,7 +15,6 @@ from .classical_pt2 import pt2_order, uniform_energies
 from .hamiltonians import SpinProblem, ground_energy, make_problem
 from .noise_models import Calibration, local_contractions
 from .subspace_finder import plane_survival
-
 
 PROTOCOL = 1
 ARMS = ("entropy", "unregularized")
@@ -81,7 +78,9 @@ def parse_json(data: bytes) -> dict:
         raise ValueError(f"invalid JSON constant {token}")
 
     result = json.loads(
-        data.decode("utf-8"), object_pairs_hook=object_from_pairs, parse_constant=reject_constant,
+        data.decode("utf-8"),
+        object_pairs_hook=object_from_pairs,
+        parse_constant=reject_constant,
     )
     if not isinstance(result, dict):
         raise ValueError("expected a JSON object")
@@ -93,7 +92,6 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def write_once(path: Path, data: bytes) -> None:
-    """Publish complete bytes atomically and allow identical retries."""
     with NamedTemporaryFile(dir=path.parent, prefix=".q-aegis-", delete=False) as stream:
         temp = Path(stream.name)
         try:
@@ -113,18 +111,12 @@ def write_sealed(path: Path, body: dict) -> str:
     return digest
 
 
-def _require_digest(actual: str, expected: str | None, label: str) -> None:
-    if expected is not None and actual != expected:
-        raise ValueError(f"{label} SHA-256 mismatch")
-
-
 def read_sealed(path: Path, expected: str | None = None) -> tuple[dict, str]:
     body = parse_json(path.read_bytes())
     claimed = body.pop("sha256", None)
     actual = sha256_bytes(_canonical(body))
-    if claimed != actual:
+    if actual != claimed or (expected is not None and actual != expected):
         raise ValueError(f"{path.name} SHA-256 mismatch")
-    _require_digest(actual, expected, path.name)
     return body, actual
 
 
@@ -148,7 +140,9 @@ def _require_fields(body: dict, fields: set[str], label: str) -> None:
         raise ValueError(f"invalid {label} fields")
 
 
-def _read_workload(run_dir: Path, spec: RunSpec, ledger_sha: str, expected: str | None) -> tuple[dict, str]:
+def _read_workload(
+    run_dir: Path, spec: RunSpec, ledger_sha: str, expected: str | None
+) -> tuple[dict, str]:
     workload, digest = read_sealed(run_dir / "workload.json", expected)
     _require_fields(workload, {"protocol", "ledger_sha256", "frame", "arms"}, "workload")
     if type(workload["protocol"]) is not int or workload["protocol"] != PROTOCOL:
@@ -314,7 +308,9 @@ def _match_recorded(recorded, computed) -> bool:
 
 
 def verify_run(
-    run_dir: Path, ledger_pin: str | None = None, workload_pin: str | None = None,
+    run_dir: Path,
+    ledger_pin: str | None = None,
+    workload_pin: str | None = None,
     receipt_pin: str | None = None,
 ) -> str:
     receipt, receipt_sha = read_sealed(run_dir / "postflight_receipt.json", receipt_pin)
@@ -331,7 +327,7 @@ def verify_run(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Verify shot records and SHA-256 commitments.")
     modes = parser.add_subparsers(dest="mode", required=True)
     for mode in ("finalize", "verify"):
         sub = modes.add_parser(mode)
@@ -346,9 +342,13 @@ def main() -> None:
     try:
         with threadpool_limits(limits=1):
             if args.mode == "finalize":
-                digest = finalize_run(args.run_dir, args.shots_file, args.ledger_sha256, args.workload_sha256)
+                digest = finalize_run(
+                    args.run_dir, args.shots_file, args.ledger_sha256, args.workload_sha256
+                )
             else:
-                digest = verify_run(args.run_dir, args.ledger_sha256, args.workload_sha256, args.receipt_sha256)
+                digest = verify_run(
+                    args.run_dir, args.ledger_sha256, args.workload_sha256, args.receipt_sha256
+                )
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         parser.exit(1, f"verification failed: {error}\n")
     print(f"receipt SHA-256 {digest}")
