@@ -4,7 +4,7 @@ Ishan Narayan Shukla, Department of Computer Science & Engineering, IIIT Manipur
 
 <!-- BEGIN REFERENCE ABSTRACT -->
 
-Q-AEGIS fits local SU(2) frames for calibrated idle noise, trains exchange circuits in a fixed magnetization sector, and verifies selected-CI benchmarks from hashed shot records. The seeded 8-qubit simulation retained 43 distinct determinants with entropy regularization and 35 at $\beta=0$.
+Q-AEGIS fits local SU(2) frames for calibrated idle noise, trains exchange circuits in a fixed magnetization sector, and verifies selected-CI benchmarks from hashed shot records. In the seeded 8-qubit simulation, both arms retained 38 distinct determinants.
 
 <!-- END REFERENCE ABSTRACT -->
 
@@ -42,16 +42,16 @@ flowchart TD
 
 <!-- BEGIN REFERENCE RESULTS -->
 
-The frustrated reference uses seed 418, `synthetic-v1` calibration, and a 70-determinant spin sector. CI gaps are relative to the exact sector ground energy of -3.025776846730 exchange units. [Sealed receipt](artifacts/postflight_receipt.json)
+The frustrated reference uses seed 42, `synthetic-v1` calibration, and a 70-determinant spin sector. CI gaps are relative to the exact sector ground energy of -3.025776846730 exchange units. [Sealed receipt](artifacts/postflight_receipt.json)
 
 | Metric | Entropy ($\beta=0.65$) | Control ($\beta=0$) |
 | --- | ---: | ---: |
-| In-sector shots | 113 / 256 | 114 / 256 |
-| Distinct determinants | 43 | 35 |
-| Shannon entropy (nats) | 3.471729868065 | 3.295888046872 |
-| Sampled CI gap | 0.008999905202 | 0.012414544429 |
-| PT2-ranked CI gap | **0.000086887105** | **0.004146790589** |
-| Uniform CI mean gap | 0.653740119932 | 0.848271788046 |
+| In-sector shots | 97 / 256 | 112 / 256 |
+| Distinct determinants | 38 | 38 |
+| Shannon entropy (nats) | 3.371974140169 | 3.330645335335 |
+| Sampled CI gap | 0.011138867532 | 0.010910781026 |
+| PT2-ranked CI gap | **0.001886197560** | **0.001886197560** |
+| Uniform CI mean gap | 0.850401295814 | 0.850401295814 |
 
 ![Per-qubit Pauli overlap for identity and optimized frames](assets/frame_survival.png)
 
@@ -70,9 +70,9 @@ Use an active Python 3.12 virtual environment. Run `pip install -e .` to install
 ```sh
 pip install -r requirements.txt
 pytest
-python scripts/run_benchmark.py run --model frustrated --qubits 8 --shots 256 --seed 418 --output runs/reference-418
-python scripts/run_benchmark.py verify --output runs/reference-418
-python scripts/generate_figures.py --receipt runs/reference-418/postflight_receipt.json --output-dir runs/reference-418/figures
+python scripts/run_benchmark.py run --model frustrated --qubits 8 --shots 256 --seed 42 --output runs/reference-42
+python scripts/run_benchmark.py verify --output runs/reference-42
+python scripts/generate_figures.py --receipt runs/reference-42/postflight_receipt.json --output-dir runs/reference-42/figures
 ```
 
 Verification prints the receipt digest.
@@ -80,12 +80,50 @@ Verification prints the receipt digest.
 <!-- BEGIN REFERENCE VERIFICATION -->
 
 ```text
-receipt SHA-256 59f4cf7e1285314daea09f2e2c94549c33afa9249407b4e2e05604530d7df9f5
+receipt SHA-256 4cdd4e7408eb8b6c922f8aa01fc022937f9ab314602a2ba5c88d359903306dfa
 ```
 
 <!-- END REFERENCE VERIFICATION -->
 
 Regenerate the published plots and README values with `python scripts/generate_figures.py --readme README.md`.
+
+## Cross-Backend Hardware Calibration & Drift Stress-Test
+
+The stress test simulates IBM's archived Eagle and Heron calibration profiles. Each logical CX uses the median native two-qubit gate duration and infidelity, modeled by relaxation on the active pair and residual depolarization. A calibrated idle and directional readout follow the circuit. Q-AEGIS encodes in a frame fitted to the nominal calibration and decodes with its inverse after the idle. [IBM fake provider](https://quantum.cloud.ibm.com/docs/en/api/qiskit-ibm-runtime/fake-provider)
+
+At scale $c=3$, each CX is replaced by $\mathrm{CX}\,\mathrm{CX}^{\dagger}\,\mathrm{CX}$. Linear ZNE reuses the unrotated histogram at $c=1$, extrapolates to zero scale, and clips negative weights before normalization. Paired nominal and drifted runs share the first shot batch and the random draws for the second batch. The synthetic Hamiltonian defines its exchange unit in hartree for reporting errors in mHa.
+
+<!-- BEGIN REFERENCE CROSS BACKEND -->
+
+The 6-qubit run uses seed 42, 20,000 shots per circuit and condition, and dimension $d=10$. After shot 10,000, the drift condition reduces $T_1$ and $T_2$ by 25% and adds 1.5 percentage points to $P(0|1)$. [Sealed receipt](artifacts/cross_backend_receipt.json)
+
+Cells give absolute projected energy error in mHa / determinant count. The sampler columns count positive in-sector support before dimension matching. PT2 reports its selected basis size.
+
+| IBM profile | Noise | Unrotated VQC | Linear ZNE | Q-AEGIS | Classical PT2 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FakeSherbrooke (Eagle r3) | Nominal | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 10 |
+| FakeSherbrooke (Eagle r3) | Drifted | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 10 |
+| FakeTorino (Heron r1) | Nominal | 9.224092728 / 20 | 9.224092728 / 19 | 9.224092728 / 20 | 9.224092728 / 10 |
+| FakeTorino (Heron r1) | Drifted | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 20 | 9.224092728 / 10 |
+| FakeMarrakesh (Heron r2) | Nominal | 9.224092728 / 20 | 9.224092728 / 19 | 9.224092728 / 20 | 9.224092728 / 10 |
+| FakeMarrakesh (Heron r2) | Drifted | 9.224092728 / 20 | 9.224092728 / 15 | 9.224092728 / 20 | 9.224092728 / 10 |
+
+![Projected energy error and determinant support by IBM profile](assets/cross_backend_drift_benchmark.png)
+
+*All methods reach the same projected energy at the registered dimension. Q-AEGIS histogram total variation under drift ranges from 0.02575 to 0.0313 across the profiles.*
+
+<!-- END REFERENCE CROSS BACKEND -->
+
+The isolated verifier checks batch budgets and ledger digests before recomputing the projected energies and support from the count histograms. [Preflight ledger](artifacts/cross_backend_preflight_ledger.json) · [Shot histograms](artifacts/cross_backend_counts.json)
+
+```sh
+pip install -e ".[ibm]"
+python scripts/run_cross_backend_stress.py --qubits 6 --shots 20000 --seed 42
+python scripts/run_cross_backend_stress.py --verify
+python scripts/generate_figures.py --readme README.md
+```
+
+The runner uses pinned analytical medians when the IBM package is absent. To reproduce that mode in a separate run directory, pass `--profiles analytical --output runs/cross-backend-analytical`.
 
 ## Benchmark design
 

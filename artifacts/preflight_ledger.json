@@ -98,7 +98,7 @@
     "model": "frustrated",
     "qubits": 8,
     "random_trials": 64,
-    "seed": 418,
+    "seed": 42,
     "shots": 256,
     "source": "simulator",
     "spin_weight": 0.1
@@ -171,6 +171,6 @@
     ]
   ],
   "protocol": 1,
-  "sha256": "aebea7fc8ecc928cc5db1fab50a0f9223e9fbebf7b4b24a465a5f33c0dd85738",
+  "sha256": "1da12b2061b396040514fa3be56b0c8f8ed8c17e7a361ff81514b70581208411",
   "twice_magnetization": 0
 }

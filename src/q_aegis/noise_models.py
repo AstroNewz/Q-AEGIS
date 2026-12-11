@@ -103,6 +103,31 @@ def _apply_axis(tensor: NDArray, matrix: NDArray, axis: int) -> NDArray:
     return np.moveaxis(result, 0, axis)
 
 
+def apply_local_unitary(rho: NDArray, gate: NDArray, axis: int) -> NDArray:
+    ket = _apply_axis(rho, gate, axis)
+    return _apply_axis(ket, gate.conj(), axis + rho.ndim // 2)
+
+
+def relax_qubit(rho: NDArray, axis: int, population: float, coherence: float) -> None:
+    blocks = np.moveaxis(rho, (axis, axis + rho.ndim // 2), (0, 1))
+    blocks[0, 0] += (1 - population) * blocks[1, 1]
+    blocks[1, 1] *= population
+    blocks[0, 1] *= coherence
+    blocks[1, 0] *= coherence
+
+
+def readout_probabilities(rho: NDArray, calibration: Calibration) -> NDArray:
+    shape = (2,) * len(calibration.qubits)
+    size = 1 << len(calibration.qubits)
+    probabilities = np.diag(rho.reshape(size, size)).real.reshape(shape)
+    for axis, qubit in enumerate(calibration.qubits):
+        p10, p01 = qubit.p1_given_0, qubit.p0_given_1
+        confusion = np.asarray([[1 - p10, p01], [p10, 1 - p01]])
+        probabilities = _apply_axis(probabilities, confusion, axis)
+    probabilities = np.maximum(probabilities.ravel(), 0)
+    return probabilities / probabilities.sum()
+
+
 def noisy_probabilities(state: NDArray, frames: NDArray, calibration: Calibration) -> NDArray:
     count = len(calibration.qubits)
     shape = (2,) * count
@@ -124,20 +149,9 @@ def noisy_probabilities(state: NDArray, frames: NDArray, calibration: Calibratio
     for axis, qubit in enumerate(calibration.qubits):
         population = np.exp(-calibration.idle_us / qubit.t1_us)
         coherence = np.exp(-calibration.idle_us / qubit.t2_us)
-        blocks = np.moveaxis(rho, (axis, count + axis), (0, 1))
-        blocks[0, 0] += (1 - population) * blocks[1, 1]
-        blocks[1, 1] *= population
-        blocks[0, 1] *= coherence
-        blocks[1, 0] *= coherence
+        relax_qubit(rho, axis, population, coherence)
 
     for axis, gate in enumerate(frames):
-        rho = _apply_axis(rho, gate.conj().T, axis)
-        rho = _apply_axis(rho, gate.T, count + axis)
+        rho = apply_local_unitary(rho, gate.conj().T, axis)
 
-    probabilities = np.diag(rho.reshape(basis.size, basis.size)).real.reshape(shape)
-    for axis, qubit in enumerate(calibration.qubits):
-        p10, p01 = qubit.p1_given_0, qubit.p0_given_1
-        confusion = np.asarray([[1 - p10, p01], [p10, 1 - p01]])
-        probabilities = _apply_axis(probabilities, confusion, axis)
-    probabilities = np.maximum(probabilities.ravel(), 0)
-    return probabilities / probabilities.sum()
+    return readout_probabilities(rho, calibration)

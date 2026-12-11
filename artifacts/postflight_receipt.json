@@ -1,30 +1,30 @@
 {
   "arms": {
     "entropy": {
-      "accepted": 113,
+      "accepted": 97,
       "converged": true,
-      "entropy_nats": 3.471729868065,
-      "iterations": 260,
+      "entropy_nats": 3.371974140169,
+      "iterations": 170,
       "job_id": null,
-      "pt2_energy": -3.025689959625,
-      "selected_ci_energy": -3.016776941528,
-      "support": 43,
-      "uniform_05_energy": -2.680468186398,
-      "uniform_95_energy": -2.0433862531,
-      "uniform_mean_energy": -2.372036726798
+      "pt2_energy": -3.02389064917,
+      "selected_ci_energy": -3.014637979198,
+      "support": 38,
+      "uniform_05_energy": -2.648306265192,
+      "uniform_95_energy": -1.862659228479,
+      "uniform_mean_energy": -2.175375550916
     },
     "unregularized": {
-      "accepted": 114,
+      "accepted": 112,
       "converged": true,
-      "entropy_nats": 3.295888046872,
-      "iterations": 712,
+      "entropy_nats": 3.330645335335,
+      "iterations": 356,
       "job_id": null,
-      "pt2_energy": -3.021630056141,
-      "selected_ci_energy": -3.013362302301,
-      "support": 35,
-      "uniform_05_energy": -2.545865178971,
-      "uniform_95_energy": -1.77394195116,
-      "uniform_mean_energy": -2.177505058684
+      "pt2_energy": -3.02389064917,
+      "selected_ci_energy": -3.014866065704,
+      "support": 38,
+      "uniform_05_energy": -2.648306265192,
+      "uniform_95_energy": -1.862659228479,
+      "uniform_mean_energy": -2.175375550916
     }
   },
   "config": {
@@ -126,7 +126,7 @@
     "model": "frustrated",
     "qubits": 8,
     "random_trials": 64,
-    "seed": 418,
+    "seed": 42,
     "shots": 256,
     "source": "simulator",
     "spin_weight": 0.1
@@ -157,10 +157,10 @@
     ],
     "optimized_mean": 0.81820467412
   },
-  "ledger_sha256": "aebea7fc8ecc928cc5db1fab50a0f9223e9fbebf7b4b24a465a5f33c0dd85738",
+  "ledger_sha256": "1da12b2061b396040514fa3be56b0c8f8ed8c17e7a361ff81514b70581208411",
   "protocol": 1,
-  "raw_shots_sha256": "8849aa0beafb10ae29911fc568c31fdef0746430dfd4d712b8d4fd17b8d3573f",
+  "raw_shots_sha256": "b54282539d726248b7dfb60cffbc8a7e6e7b53722af06044d4a0f3c8141b7502",
   "sector_dimension": 70,
-  "sha256": "59f4cf7e1285314daea09f2e2c94549c33afa9249407b4e2e05604530d7df9f5",
-  "workload_sha256": "7d79c0739d49a0af2422e34a689671eda54b401d418165eb931f1535f630550a"
+  "sha256": "4cdd4e7408eb8b6c922f8aa01fc022937f9ab314602a2ba5c88d359903306dfa",
+  "workload_sha256": "3d3c70cd7e4165a815d059108950d84417024caa5668e22c6021e5dcd4c73163"
 }

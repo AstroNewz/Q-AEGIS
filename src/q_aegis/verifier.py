@@ -2,11 +2,13 @@ import argparse
 import json
 import os
 import re
+import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from math import isclose, isfinite
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import numpy as np
 from threadpoolctl import threadpool_limits
@@ -18,6 +20,20 @@ from .subspace_finder import plane_survival
 
 PROTOCOL = 1
 ARMS = ("entropy", "unregularized")
+
+
+@dataclass(frozen=True)
+class BlackBoxVerifier:
+    run_dir: Path
+    module: str = "q_aegis.verifier"
+
+    def run(self, mode: str, **options) -> int:
+        command = [sys.executable, "-I", "-m", self.module, mode, str(self.run_dir.resolve())]
+        for name, value in options.items():
+            if value is not None:
+                command.extend((f"--{name.replace('_', '-')}", str(value)))
+        with TemporaryDirectory(prefix="q-aegis-verify-") as location:
+            return subprocess.run(command, cwd=location, check=False).returncode
 
 
 @dataclass(frozen=True)
@@ -131,8 +147,12 @@ def _ledger(spec: RunSpec, problem: SpinProblem) -> dict:
 
 def preflight(run_dir: Path, spec: RunSpec) -> str:
     body = _ledger(spec, make_problem(spec.model, spec.qubits))
-    run_dir.mkdir(parents=True, exist_ok=True)
-    return write_sealed(run_dir / "preflight_ledger.json", body)
+    return write_preflight(run_dir / "preflight_ledger.json", body)
+
+
+def write_preflight(path: Path, ledger: dict) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return write_sealed(path, ledger)
 
 
 def _require_fields(body: dict, fields: set[str], label: str) -> None:

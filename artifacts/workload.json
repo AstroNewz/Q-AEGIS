@@ -2,13 +2,13 @@
   "arms": {
     "entropy": {
       "converged": true,
-      "iterations": 260,
-      "qasm_sha256": "0efc72ef95cc84771b71aef974c003d050ec1aa0159a80799b597a4f15c8f243"
+      "iterations": 170,
+      "qasm_sha256": "df6b174d9296d5be72798661e360604cd601f2f47444efbef8c3e884976f3053"
     },
     "unregularized": {
       "converged": true,
-      "iterations": 712,
-      "qasm_sha256": "421982f5be3061a4b9b7396e321f4e58359a276b296e55de1a2a4b26135c8bc6"
+      "iterations": 356,
+      "qasm_sha256": "a157d68395593e43b4e4f60024f5c76ef60fc623612b86a80924cb32e800a00d"
     }
   },
   "frame": {
@@ -56,7 +56,7 @@
       ]
     ]
   },
-  "ledger_sha256": "aebea7fc8ecc928cc5db1fab50a0f9223e9fbebf7b4b24a465a5f33c0dd85738",
+  "ledger_sha256": "1da12b2061b396040514fa3be56b0c8f8ed8c17e7a361ff81514b70581208411",
   "protocol": 1,
-  "sha256": "7d79c0739d49a0af2422e34a689671eda54b401d418165eb931f1535f630550a"
+  "sha256": "3d3c70cd7e4165a815d059108950d84417024caa5668e22c6021e5dcd4c73163"
 }

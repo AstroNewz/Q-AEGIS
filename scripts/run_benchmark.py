@@ -1,6 +1,4 @@
 import argparse
-import subprocess
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,6 +16,7 @@ from q_aegis.subspace_finder import frame_unitaries, optimize_frames
 from q_aegis.verifier import (
     ARMS,
     PROTOCOL,
+    BlackBoxVerifier,
     RunSpec,
     json_bytes,
     parse_json,
@@ -26,15 +25,6 @@ from q_aegis.verifier import (
     write_once,
     write_sealed,
 )
-
-
-def _isolated_verifier(mode: str, output: Path, **options) -> int:
-    command = [sys.executable, "-I", "-m", "q_aegis.verifier", mode, str(output.resolve())]
-    for name, value in options.items():
-        if value is not None:
-            command.extend((f"--{name.replace('_', '-')}", str(value)))
-    with TemporaryDirectory(prefix="q-aegis-verify-") as location:
-        return subprocess.run(command, cwd=location, check=False).returncode
 
 
 def _prepare(output: Path, spec: RunSpec) -> tuple[str, str, dict]:
@@ -118,9 +108,8 @@ def _run_or_prepare(args: argparse.Namespace) -> int:
                 }
             )
         )
-        return _isolated_verifier(
+        return BlackBoxVerifier(args.output).run(
             "finalize",
-            args.output,
             shots_file=shots_file,
             ledger_sha256=ledger_sha,
             workload_sha256=workload_sha,
@@ -159,13 +148,10 @@ def main() -> int:
         if args.mode in ("run", "prepare"):
             return _run_or_prepare(args)
         bindings = {"ledger_sha256": args.ledger_sha256, "workload_sha256": args.workload_sha256}
+        verifier = BlackBoxVerifier(args.output)
         if args.mode == "complete":
-            return _isolated_verifier(
-                "finalize", args.output, shots_file=args.shots_file.resolve(), **bindings
-            )
-        return _isolated_verifier(
-            "verify", args.output, receipt_sha256=args.receipt_sha256, **bindings
-        )
+            return verifier.run("finalize", shots_file=args.shots_file.resolve(), **bindings)
+        return verifier.run("verify", receipt_sha256=args.receipt_sha256, **bindings)
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         parser.exit(1, f"benchmark failed: {error}\n")
 

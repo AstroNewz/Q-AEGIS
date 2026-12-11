@@ -109,6 +109,20 @@ def draw_shots(probabilities: NDArray, shots: int, qubits: int, seed: int) -> li
     return [format(draw, f"0{qubits}b") for draw in draws]
 
 
+def exchange_gates(
+    left: int, right: int, angle: float
+) -> tuple[tuple[tuple[int, ...], float | None], ...]:
+    # conjugate the controlled ry(2θ) onto |01>, |10>
+    return (
+        ((left, right), None),
+        ((left,), angle),
+        ((right, left), None),
+        ((left,), -angle),
+        ((right, left), None),
+        ((left, right), None),
+    )
+
+
 def openqasm(circuit: ExchangeCircuit, angles: NDArray, rotvec: NDArray, idle_us: float) -> str:
     count = circuit.qubits
     lines = ["OPENQASM 3.0;", 'include "stdgates.inc";', f"qubit[{count}] q;", f"bit[{count}] c;"]
@@ -116,17 +130,11 @@ def openqasm(circuit: ExchangeCircuit, angles: NDArray, rotvec: NDArray, idle_us
         if circuit.reference & (1 << (count - 1 - q)):
             lines.append(f"x q[{q}];")
     for (left, right), angle in zip(circuit.edges, angles, strict=True):
-        # conjugate the controlled ry(2θ) onto |01>, |10>
-        lines.extend(
-            (
-                f"cx q[{left}], q[{right}];",
-                f"ry({angle:.17g}) q[{left}];",
-                f"cx q[{right}], q[{left}];",
-                f"ry({-angle:.17g}) q[{left}];",
-                f"cx q[{right}], q[{left}];",
-                f"cx q[{left}], q[{right}];",
-            )
-        )
+        for qubits, radians in exchange_gates(left, right, angle):
+            if radians is None:
+                lines.append(f"cx q[{qubits[0]}], q[{qubits[1]}];")
+            else:
+                lines.append(f"ry({radians:.17g}) q[{qubits[0]}];")
 
     frame_gates = []
     for q, vector in enumerate(rotvec):

@@ -5,6 +5,9 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
+from .backend_drift import CONDITIONS, METHODS
+
+CROSS_BACKEND_FIGURE = "cross_backend_drift_benchmark.png"
 _STYLE = {
     "font.family": "DejaVu Sans",
     "font.size": 8.5,
@@ -121,3 +124,38 @@ def generate_figures(receipt: dict, target: Path) -> None:
     with mpl.rc_context(_STYLE):
         _frame_figure(receipt, target / "frame_survival.png")
         _sampling_figure(receipt, target / "sampling_benchmark.png")
+
+
+def generate_cross_backend_figure(receipt: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    backends = [profile["name"] for profile in receipt["profiles"]]
+    positions = np.arange(len(backends))
+    width = 0.18
+    with mpl.rc_context(_STYLE):
+        figure = Figure(figsize=(8.8, 4.7), layout="constrained")
+        axes = figure.subplots(2, 2, sharex=True, sharey="row")
+        for column, condition in enumerate(CONDITIONS):
+            results = [receipt["results"][backend][condition] for backend in backends]
+            for row, metric in enumerate(("error_mha", "support")):
+                axis = axes[row, column]
+                for index, (method, label) in enumerate(METHODS.items()):
+                    offset = (index - (len(METHODS) - 1) / 2) * width
+                    axis.bar(
+                        positions + offset,
+                        [case[method][metric] for case in results],
+                        width=width,
+                        color=("0.93", "0.67", "0.17", "0.4")[index],
+                        edgecolor="0.24",
+                        linewidth=0.55,
+                        label=label,
+                    )
+                axis.grid(axis="y")
+                axis.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=row == 1))
+            axes[1, column].set_ylim(0, receipt["sector_dimension"] * 1.08)
+            axes[0, column].set_title(("Nominal calibration", "Mid-run drift")[column], pad=8)
+            axes[1, column].set(xticks=positions, xticklabels=backends)
+        axes[0, 0].set_ylabel("Projected energy error (mHa)")
+        axes[1, 0].set_ylabel("Distinct determinants")
+        handles, labels = axes[0, 0].get_legend_handles_labels()
+        figure.legend(handles, labels, loc="outside upper center", ncols=len(METHODS))
+        _save(figure, path)
