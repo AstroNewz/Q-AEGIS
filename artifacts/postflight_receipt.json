@@ -1,0 +1,166 @@
+{
+  "arms": {
+    "entropy": {
+      "accepted": 113,
+      "converged": true,
+      "entropy_nats": 3.471729868065,
+      "iterations": 260,
+      "job_id": null,
+      "pt2_energy": -3.025689959625,
+      "selected_ci_energy": -3.016776941528,
+      "support": 43,
+      "uniform_05_energy": -2.680468186398,
+      "uniform_95_energy": -2.0433862531,
+      "uniform_mean_energy": -2.372036726798
+    },
+    "unregularized": {
+      "accepted": 114,
+      "converged": true,
+      "entropy_nats": 3.295888046872,
+      "iterations": 712,
+      "job_id": null,
+      "pt2_energy": -3.021630056141,
+      "selected_ci_energy": -3.013362302301,
+      "support": 35,
+      "uniform_05_energy": -2.545865178971,
+      "uniform_95_energy": -1.77394195116,
+      "uniform_mean_energy": -2.177505058684
+    }
+  },
+  "config": {
+    "calibration": {
+      "backend": "density-matrix",
+      "calibration_id": "synthetic-v1",
+      "idle_us": 12.0,
+      "qubits": [
+        {
+          "p0_given_1": 0.026,
+          "p1_given_0": 0.008,
+          "t1_us": 82.0,
+          "t2_us": 37.0
+        },
+        {
+          "p0_given_1": 0.029,
+          "p1_given_0": 0.01,
+          "t1_us": 89.0,
+          "t2_us": 41.0
+        },
+        {
+          "p0_given_1": 0.032,
+          "p1_given_0": 0.012,
+          "t1_us": 96.0,
+          "t2_us": 45.0
+        },
+        {
+          "p0_given_1": 0.035,
+          "p1_given_0": 0.014,
+          "t1_us": 103.0,
+          "t2_us": 49.0
+        },
+        {
+          "p0_given_1": 0.038,
+          "p1_given_0": 0.016,
+          "t1_us": 110.0,
+          "t2_us": 53.0
+        },
+        {
+          "p0_given_1": 0.041,
+          "p1_given_0": 0.018,
+          "t1_us": 117.0,
+          "t2_us": 57.0
+        },
+        {
+          "p0_given_1": 0.044,
+          "p1_given_0": 0.02,
+          "t1_us": 124.0,
+          "t2_us": 61.0
+        },
+        {
+          "p0_given_1": 0.047,
+          "p1_given_0": 0.022,
+          "t1_us": 131.0,
+          "t2_us": 65.0
+        }
+      ],
+      "zz": [
+        {
+          "left": 0,
+          "rad_per_us": 0.017,
+          "right": 1
+        },
+        {
+          "left": 1,
+          "rad_per_us": -0.018,
+          "right": 2
+        },
+        {
+          "left": 2,
+          "rad_per_us": 0.019,
+          "right": 3
+        },
+        {
+          "left": 3,
+          "rad_per_us": -0.02,
+          "right": 4
+        },
+        {
+          "left": 4,
+          "rad_per_us": 0.021,
+          "right": 5
+        },
+        {
+          "left": 5,
+          "rad_per_us": -0.022,
+          "right": 6
+        },
+        {
+          "left": 6,
+          "rad_per_us": 0.023,
+          "right": 7
+        }
+      ]
+    },
+    "entropy_weight": 0.65,
+    "layers": 8,
+    "maxiter": 2000,
+    "model": "frustrated",
+    "qubits": 8,
+    "random_trials": 64,
+    "seed": 418,
+    "shots": 256,
+    "source": "simulator",
+    "spin_weight": 0.1
+  },
+  "exact_energy": -3.02577684673,
+  "frame_survival": {
+    "converged": true,
+    "identity": [
+      0.708023303858,
+      0.713802788659,
+      0.728768816745,
+      0.740670717626,
+      0.750069235315,
+      0.757387200756,
+      0.762949517422,
+      0.799957237613
+    ],
+    "identity_mean": 0.745203602249,
+    "optimized": [
+      0.785942989588,
+      0.793832984124,
+      0.805632859665,
+      0.815348247039,
+      0.823359067786,
+      0.829953747395,
+      0.835355239348,
+      0.856212258016
+    ],
+    "optimized_mean": 0.81820467412
+  },
+  "ledger_sha256": "aebea7fc8ecc928cc5db1fab50a0f9223e9fbebf7b4b24a465a5f33c0dd85738",
+  "protocol": 1,
+  "raw_shots_sha256": "8849aa0beafb10ae29911fc568c31fdef0746430dfd4d712b8d4fd17b8d3573f",
+  "sector_dimension": 70,
+  "sha256": "59f4cf7e1285314daea09f2e2c94549c33afa9249407b4e2e05604530d7df9f5",
+  "workload_sha256": "7d79c0739d49a0af2422e34a689671eda54b401d418165eb931f1535f630550a"
+}

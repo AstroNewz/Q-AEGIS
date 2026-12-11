@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "q-aegis"
+version = "0.1.0"
+description = "Spin-sector sampling and verifiable shot-record benchmarks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Ishan Narayan Shukla"}]
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.13,<2",
+    "matplotlib>=3.8,<4",
+    "threadpoolctl>=3.5,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[project.urls]
+Repository = "https://github.com/AstroNewz/Q-AEGIS"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
